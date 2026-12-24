@@ -35,6 +35,12 @@ func visible(_ programs: [Program], keeping kept: Set<String>, own: String) -> [
         + ["com.apple.controlcenter", "com.apple.MenuBarAgent", "com.apple.systemuiserver", own]
 }
 
+/// Safari and Finder number their copies: "Totality (1).dmg", "Totality 1".
+func isInstaller(image: String, volume: String) -> Bool {
+    let file = URL(fileURLWithPath: image)
+    return volume.hasPrefix("/Volumes/Totality") && file.lastPathComponent.hasPrefix("Totality") && file.pathExtension == "dmg"
+}
+
 @main
 final class Totality: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let defaults = UserDefaults.standard
@@ -68,6 +74,7 @@ final class Totality: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard Bundle.main.bundlePath.hasPrefix("/Applications/") else { return offerToMove() }
         // macOS adds new items at the far left, where they can end up behind the notch.
         let position = "NSStatusItem Preferred Position Totality"
         if defaults.object(forKey: position) == nil { defaults.set(320, forKey: position) }
@@ -84,19 +91,121 @@ final class Totality: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in self?.pointerMoved() }
         listenForShortcut()
         update()
+        offerToCleanUp()
         welcome()
     }
 
-    private func welcome() {
+    /// Anywhere else macOS shows no button, so hidden icons would have no way back.
+    private func offerToMove() {
         let alert = NSAlert()
-        if !Bundle.main.bundlePath.hasPrefix("/Applications/") {
-            alert.messageText = "Move Totality to Applications"
-            alert.informativeText = "macOS only shows Totality’s button when it runs from the Applications folder. Quit Totality, move it there and open it again."
-        } else if !defaults.bool(forKey: "welcomed") {
-            defaults.set(true, forKey: "welcomed")
-            alert.messageText = "Your icons are hidden"
-            alert.informativeText = "Click the ring in the menu bar to show your apps’ icons, and again to hide them.\n\nRight-click it to choose which apps always stay visible."
-        } else { return }
+        alert.messageText = "Move Totality to Applications?"
+        alert.informativeText = "Totality has to run from your Applications folder. "
+            + (installer() == nil ? "It will copy itself there and open again." : "It will copy itself there, then eject the disk image and put it in the Trash.")
+        alert.addButton(withTitle: "Move to Applications")
+        alert.addButton(withTitle: "Quit")
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return NSApp.terminate(nil) }
+        do {
+            let new = NSWorkspace.OpenConfiguration()
+            new.createsNewApplicationInstance = true
+            new.arguments = ["--clean-up"]
+            NSWorkspace.shared.openApplication(at: try install(), configuration: new) { _, error in
+                DispatchQueue.main.async {
+                    if let error { NSAlert(error: error).runModal() }
+                    NSApp.terminate(nil)
+                }
+            }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Totality couldn’t move itself"
+            alert.informativeText = "Drag it onto your Applications folder instead.\n\n\(error.localizedDescription)"
+            alert.runModal()
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// Copies this app to Applications, in place of an older one.
+    private func install() throws -> URL {
+        let files = FileManager.default, target = URL(fileURLWithPath: "/Applications/Totality.app")
+        let older = NSRunningApplication.runningApplications(withBundleIdentifier: own).filter { $0 != .current }
+        older.forEach { $0.terminate() }
+        let limit = Date.now + 3
+        while older.contains(where: { !$0.isTerminated }), .now < limit { RunLoop.current.run(until: .now + 0.1) }
+
+        let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
+        defer { try? files.removeItem(at: folder) }
+        let copy = folder.appendingPathComponent("Totality.app")
+        try files.copyItem(at: Bundle.main.bundleURL, to: copy)
+        // macOS has already let the user open this very app, so it shouldn't block the copy again.
+        try run("/usr/bin/xattr", "-dr", "com.apple.quarantine", copy.path)
+        if files.fileExists(atPath: target.path) {
+            _ = try files.replaceItemAt(target, withItemAt: copy)
+        } else {
+            try files.moveItem(at: copy, to: target)
+        }
+        return target
+    }
+
+    /// The disk image Totality came on, if it is still open.
+    private func installer() -> (image: URL, volume: URL)? {
+        let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? []
+        guard volumes.contains(where: { $0.lastPathComponent.hasPrefix("Totality") }),
+              let info = try? PropertyListSerialization.propertyList(from: run("/usr/bin/hdiutil", "info", "-plist"), format: nil),
+              let images = (info as? [String: Any])?["images"] as? [[String: Any]] else { return nil }
+        for image in images {
+            let path = image["image-path"] as? String ?? ""
+            for part in image["system-entities"] as? [[String: Any]] ?? [] {
+                if let volume = part["mount-point"] as? String, isInstaller(image: path, volume: volume) {
+                    return (URL(fileURLWithPath: path), URL(fileURLWithPath: volume))
+                }
+            }
+        }
+        return nil
+    }
+
+    private func offerToCleanUp() {
+        guard let disk = installer() else { return }
+        if !CommandLine.arguments.contains("--clean-up") {  // dragged over by hand, so ask
+            let alert = NSAlert()
+            alert.messageText = "Totality is installed"
+            alert.informativeText = "Eject the disk image and move “\(disk.image.lastPathComponent)” to the Trash?"
+            alert.addButton(withTitle: "Move to Trash")
+            alert.addButton(withTitle: "Keep")
+            NSApp.activate()
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        cleanUp(disk, tries: 20)
+    }
+
+    /// The disk stays busy until the copy that ran from it has quit, so this tries for ten seconds.
+    private func cleanUp(_ disk: (image: URL, volume: URL), tries: Int) {
+        do {
+            try NSWorkspace.shared.unmountAndEjectDevice(at: disk.volume)
+            NSWorkspace.shared.recycle([disk.image])
+        } catch {
+            guard tries > 1 else { return }  // something else uses it: leave it alone
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.cleanUp(disk, tries: tries - 1) }
+        }
+    }
+
+    @discardableResult
+    private func run(_ tool: String, _ arguments: String...) throws -> Data {
+        let process = Process(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.standardOutput = output
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return data
+    }
+
+    private func welcome() {
+        guard !defaults.bool(forKey: "welcomed") else { return }
+        defaults.set(true, forKey: "welcomed")
+        let alert = NSAlert()
+        alert.messageText = "Your icons are hidden"
+        alert.informativeText = "Click the ring in the menu bar to show your apps’ icons, and again to hide them.\n\nRight-click it to choose which apps always stay visible."
         NSApp.activate()
         alert.runModal()
     }
@@ -273,6 +382,8 @@ final class Totality: NSObject, NSApplicationDelegate, NSMenuDelegate {
         precondition(some.isSuperset(of: ["com.apple.Siri", "a", "a.helper", "me"]) && !some.contains("b"))
         precondition(!visible(running, keeping: [], own: "me").contains("a.helper"))
         precondition(eclipse(0).tiffRepresentation != eclipse(1).tiffRepresentation)
+        precondition(isInstaller(image: "/Users/me/Downloads/Totality (1).dmg", volume: "/Volumes/Totality 1"))
+        precondition(!isInstaller(image: "/Users/me/Other.dmg", volume: "/Volumes/Totality") && !isInstaller(image: "/Totality.dmg", volume: "/Volumes/Other"))
         print("check passed")
     }
 }

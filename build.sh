@@ -17,16 +17,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><true/>
+<key>NSDownloadsFolderUsageDescription</key><string>So Totality can move its disk image to the Trash after installing.</string>
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP"
 "$APP/Contents/MacOS/Totality" --check
-if [ "$1" = "--zip" ]; then  # a release: leaves Totality.zip here and installs nothing
-  ditto -c -k --keepParent "$APP" Totality.zip && rm -rf "$APP" && shasum -a 256 Totality.zip
+if [ "$1" = "--dmg" ]; then  # a release: leaves Totality.dmg here and installs nothing
+  sh installer/dmg.sh "$APP"
+  rm -rf "$APP"
   exit
 fi
 pkill -x Totality || true

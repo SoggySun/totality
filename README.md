@@ -34,7 +34,7 @@ Totality puts one small eclipse up there instead. The moon covers the sun and th
 - **Keep the ones you need.** Right-click and untick an app, and its icon always stays visible.
 - **Hide again after 10 seconds,** if you want. It waits while you're using the menu bar.
 - **Open at Login,** so it's always there.
-- **No permissions.** It doesn't ask for Screen Recording or Accessibility.
+- **No Screen Recording or Accessibility permission.** It doesn't need them.
 - **Nothing leaves your Mac.** There's no network code, no account and no tracking.
 - VoiceOver labels, and no animation when Reduce Motion is on.
 
@@ -42,9 +42,15 @@ Totality puts one small eclipse up there instead. The moon covers the sun and th
 
 You need macOS 27 or later.
 
-1. Download [Totality.zip](https://github.com/SoggySun/totality/releases/latest/download/Totality.zip) and open it.
-2. Move Totality to your Applications folder. It has to run from there, or macOS won't show its icon.
-3. Open it. macOS will block it the first time, because the app isn't notarized by Apple. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+1. Download [Totality.dmg](https://github.com/SoggySun/totality/releases/latest/download/Totality.dmg) and open it.
+2. Drag Totality onto the Applications folder, then open it from there. Or double-click it right in the window and it offers to move itself.
+3. macOS blocks the first launch, because the app isn't notarized by Apple. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+
+<p align="center">
+  <img src="docs/install.png" width="660" alt="The install window: the Totality app on the left, the Applications folder on the right, and an eclipse progressing between them">
+</p>
+
+Once installed, Totality can eject the disk image and put it in the Trash for you. If the file is in Downloads, macOS asks whether Totality may access that folder. It's only for this, and you can say no.
 
 ### Build it yourself
 
@@ -75,7 +81,7 @@ Turn off **Open at Login** in the right-click menu if you turned it on, quit Tot
 
 ## Contributing
 
-[Bug reports](https://github.com/SoggySun/totality/issues), ideas and pull requests are welcome. For a bug, please include your macOS version. `./build.sh` runs the app's self-check before it installs anything.
+[Bug reports](https://github.com/SoggySun/totality/issues), ideas and pull requests are welcome. For a bug, please include your macOS version. `./build.sh` runs the app's self-check before it installs anything. `./build.sh --dmg` makes the disk image, and [`installer/window.swift`](installer/window.swift) draws its window.
 
 If Totality cleared up your menu bar, a star helps other people find it.
 
