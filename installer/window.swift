@@ -2,7 +2,7 @@
 import AppKit
 
 let width = 660.0, height = 480.0  // the window shows the top 420; the rest covers Finder's path bar
-let row = 188.0, labels = 258.0...284.0, horizon = 322.0  // measured from the top, like Finder does
+let labels = 258.0...284.0, horizon = 322.0  // measured from the top, like Finder does
 
 func color(_ hex: Int, _ alpha: Double = 1) -> NSColor {
     NSColor(srgbRed: Double(hex >> 16) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: alpha)
@@ -17,56 +17,86 @@ func text(_ string: String, size: Double, weight: NSFont.Weight, color: NSColor,
     line.draw(at: NSPoint(x: (width - line.size().width) / 2, y: y - line.size().height / 2))
 }
 
+/// Fine stars, thinning out toward the glow and keeping clear of the title and the trail.
+func drawStars() {
+    var random = Stars(state: 23)
+    for _ in 0..<150 {
+        let x = random.next(width), y = pow(random.next(1), 1.4) * 205, size = pow(random.next(1), 5), shine = random.next(1)
+        let title = abs(x - width / 2) < 160 && abs(y - 62) < 24, trail = abs(x - width / 2) < 112 && y > 135
+        if title || trail { continue }
+        let alpha = (0.18 + 0.6 * shine) * (1 - y / 215)
+        if size > 0.45 {
+            NSGradient(colorsAndLocations: (color(0xDCD3FF, alpha * 0.5), 0), (color(0xDCD3FF, alpha * 0.12), 0.4), (color(0xDCD3FF, 0), 1))!
+                .draw(fromCenter: NSPoint(x: x, y: y), radius: 0, toCenter: NSPoint(x: x, y: y), radius: 5.5, options: [])
+        }
+        color(0xFFFFFF, alpha).setFill()
+        disc(x, y, 0.35 + 0.75 * size).fill()
+    }
+}
+
+/// The way to Applications: a dashed trail that loops once, and the pointer that left it.
+func drawTrail() {
+    typealias P = (x: Double, y: Double)
+    let curves: [[P]] = [[(220, 200), (268, 222), (341, 214), (341, 176)], [(341, 176), (341, 148), (303, 148), (303, 176)],
+                         [(303, 176), (303, 212), (372, 214), (418, 184)]]
+    var points: [P] = []
+    for c in curves {
+        for step in 0..<400 {
+            let t = Double(step) / 400, u = 1 - t
+            let k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+            points.append((zip(k, c).reduce(0) { $0 + $1.0 * $1.1.x }, zip(k, c).reduce(0) { $0 + $1.0 * $1.1.y }))
+        }
+    }
+    var lengths = [0.0]
+    for i in 1..<points.count { lengths.append(lengths[i - 1] + hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)) }
+
+    let total = lengths.last! - 5, count = 27.0, step = total / count  // whole dashes, so none is cut off
+    for dash in 0..<Int(count) {
+        let from = Double(dash) * step, part = points.indices.filter { lengths[$0] >= from && lengths[$0] <= from + step * 0.48 }
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: points[part[0]].x, y: points[part[0]].y))
+        part.dropFirst().forEach { path.line(to: NSPoint(x: points[$0].x, y: points[$0].y)) }
+        path.lineWidth = 1.6
+        path.lineCapStyle = .round
+        color(0xFFFFFF, 0.14 + 0.56 * Double(dash) / (count - 1)).setStroke()
+        path.stroke()
+    }
+
+    let tip = (x: 419.0, y: 180.0), size = 0.82
+    let pointer = NSBezierPath()
+    pointer.move(to: NSPoint(x: tip.x, y: tip.y))
+    for (x, y) in [(6.2, 19.0), (9.8, 10.6), (18.4, 7.2)] { pointer.line(to: NSPoint(x: tip.x + x * size, y: tip.y + y * size)) }
+    pointer.close()
+    pointer.lineJoinStyle = .round
+    let page = NSGraphicsContext.current!.cgContext
+    page.saveGState()
+    page.setShadow(offset: CGSize(width: 0, height: -2), blur: 5, color: color(0x0B0820, 0.5).cgColor)
+    pointer.lineWidth = 5
+    color(0xFFFFFF).setStroke()
+    pointer.stroke()
+    page.restoreGState()
+    pointer.lineWidth = 2.4
+    color(0x2FD3C2).set()
+    pointer.stroke()
+    pointer.fill()
+}
+
 func draw() {
     // During totality the sky is dark overhead and glows like a sunset all around the horizon.
     // Finder always writes the labels in black here, so the glow is brightest right behind them.
     let sky = horizon + 14
-    NSGradient(colorsAndLocations: (color(0x0B0820), 0), (color(0x1A1440), 0.28), (color(0x46285F), 0.52), (color(0xA04F72), 0.66),
-               (color(0xEB8C78), labels.lowerBound / sky), (color(0xF5A978), labels.upperBound / sky), (color(0xFFC978), 1))!
+    NSGradient(colorsAndLocations: (color(0x0A0818), 0), (color(0x15112F), 0.26), (color(0x33224F), 0.48), (color(0x6E4168), 0.62),
+               (color(0xB97580), 0.71), (color(0xDC9C8E), labels.lowerBound / sky), (color(0xEBB898), labels.upperBound / sky), (color(0xF6D3A6), 1))!
         .draw(in: NSRect(x: 0, y: 0, width: width, height: sky), angle: 90)
 
-    var random = Stars(state: 11)
-    for _ in 0..<46 {
-        let x = random.next(width), y = random.next(150)
-        color(0xFFFFFF, 0.15 + 0.5 * random.next(1) * (1 - y / 170)).setFill()
-        disc(x, y, 0.4 + random.next(0.6)).fill()
-    }
+    drawStars()
 
-    // hills
-    for (hex, base, rise, phase) in [(0x2A1738, horizon - 6, 9.0, 0.6), (0x120A1E, horizon + 14, 7.0, 2.4)] {
-        let hill = NSBezierPath()
-        hill.move(to: NSPoint(x: 0, y: height))
-        for x in stride(from: 0.0, through: width, by: 4) {
-            hill.line(to: NSPoint(x: x, y: base + rise * sin(x / 97 + phase) + rise * 0.5 * sin(x / 41 + phase * 3)))
-        }
-        hill.line(to: NSPoint(x: width, y: height))
-        color(hex).setFill()
-        hill.fill()
-    }
+    // one calm horizon, curved like the Earth's
+    let radius = 2600.0
+    color(0x0E0A1A).setFill()
+    disc(width / 2, horizon - 12 + radius, radius).fill()
 
-    // The way to Applications: an eclipse, from the first touch to totality.
-    for step in 0..<5 {
-        let cover = Double(step) / 4, x = 264 + Double(step) * 31, radius = 10.0
-        if cover == 1 {
-            NSGradient(colorsAndLocations: (color(0xFFE9B8, 0.9), 0), (color(0xFFB066, 0.35), 0.35), (color(0xFF8A5C, 0), 1))!
-                .draw(fromCenter: NSPoint(x: x, y: row), radius: radius * 0.95, toCenter: NSPoint(x: x, y: row), radius: radius * 2.1, options: [])
-            color(0x120C2C).setFill()
-            disc(x, row, radius).fill()
-            color(0xFFF6DF).setStroke()
-            let rim = disc(x, row, radius)
-            rim.lineWidth = 1.4
-            rim.stroke()
-        } else {
-            NSGraphicsContext.saveGraphicsState()
-            let sky = NSBezierPath(rect: NSRect(x: 0, y: 0, width: width, height: height))
-            sky.append(disc(x + radius * 2.1 * (1 - cover), row - radius * 0.7 * (1 - cover), radius))
-            sky.windingRule = .evenOdd
-            sky.addClip()
-            color(0xFFE3A3).setFill()
-            disc(x, row, radius).fill()
-            NSGraphicsContext.restoreGraphicsState()
-        }
-    }
+    drawTrail()
 
     text("Drag Totality to Applications", size: 22, weight: .semibold, color: color(0xFFFFFF), middle: 62)
     text("macOS blocks the first launch. Allow it in System Settings › Privacy & Security.", size: 12, weight: .regular, color: color(0xD9CDE8), middle: 380)

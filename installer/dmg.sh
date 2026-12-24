@@ -26,8 +26,8 @@ tell application "Finder" to tell disk "Totality"
   set icon size of options to 128
   set text size of options to 13
   set background picture of options to file ".background:window.tiff"
-  set position of item "Totality.app" to {170, 188}
-  set position of item "Applications" to {490, 188}
+  set position of item "Totality.app" to {150, 188}
+  set position of item "Applications" to {510, 188}
   update without registering applications
   delay 2
   close view

@@ -47,7 +47,7 @@ You need macOS 27 or later.
 3. macOS blocks the first launch, because the app isn't notarized by Apple. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
 
 <p align="center">
-  <img src="docs/install.png" width="660" alt="The install window: the Totality app on the left, the Applications folder on the right, and an eclipse progressing between them">
+  <img src="docs/install.png" width="660" alt="The install window: the Totality app on the left, the Applications folder on the right, and a dashed trail with a pointer between them">
 </p>
 
 Once installed, Totality can eject the disk image and put it in the Trash for you. If the file is in Downloads, macOS asks whether Totality may access that folder. It's only for this, and you can say no.
