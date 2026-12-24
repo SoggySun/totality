@@ -1,0 +1,77 @@
+{
+ "fill": {
+  "linear-gradient": [
+   "srgb:0.09020,0.07059,0.22745,1.00000",
+   "srgb:0.01569,0.01176,0.03529,1.00000"
+  ],
+  "orientation": {
+   "start": {
+    "x": 0.5,
+    "y": 0
+   },
+   "stop": {
+    "x": 0.5,
+    "y": 1
+   }
+  }
+ },
+ "groups": [
+  {
+   "layers": [
+    {
+     "image-name": "flare.png",
+     "name": "flare",
+     "glass": false
+    }
+   ],
+   "shadow": {
+    "kind": "none",
+    "opacity": 0
+   },
+   "translucency": {
+    "enabled": false,
+    "value": 0.4
+   },
+   "specular": true
+  },
+  {
+   "layers": [
+    {
+     "image-name": "moon.svg",
+     "name": "moon",
+     "glass": true
+    }
+   ],
+   "shadow": {
+    "kind": "none",
+    "opacity": 0
+   },
+   "translucency": {
+    "enabled": false,
+    "value": 0.4
+   },
+   "specular": true
+  },
+  {
+   "layers": [
+    {
+     "image-name": "corona.png",
+     "name": "corona",
+     "glass": false
+    }
+   ],
+   "shadow": {
+    "kind": "none",
+    "opacity": 0
+   },
+   "translucency": {
+    "enabled": false,
+    "value": 0.4
+   },
+   "specular": true
+  }
+ ],
+ "supported-platforms": {
+  "squares": "shared"
+ }
+}
